@@ -121,7 +121,7 @@ footer{padding-block:30px 60px;font:14px/1.6 Inter,sans-serif;color:var(--mute)}
 <header class="band"><div class="col">
 <h1>A <span class="clk" id="clk" tabindex="0" role="img" aria-label="clock" title="Replay"><span class="ct" aria-hidden="true">clock</span><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="cr" cx="50" cy="50" r="42"/><g class="hd"><line x1="50" y1="50" x2="50" y2="20" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"/><path d="M50 6 L40 22 L60 22 Z" fill="var(--ink)"/></g><circle cx="50" cy="50" r="6" fill="var(--ink)"/></svg></span> inside every word</h1>
 <p class="dek">Speech models are trained without ever being told where words begin or end. Yet inside them, something turns like a clock hand: one turn per word. Press play and watch it.</p>
-<div class="meta"><div><span>Author</span>Samir Sadok<br><small style="color:var(--mute)">Independent researcher</small></div><div><span>Published</span>December 2026</div><div><span>Model</span>HuBERT-Base, layer 9</div><div><span>Cite</span><a href="#cite">BibTeX</a></div></div>
+<div class="meta"><div><span>Author</span>Samir Sadok<br><small style="color:var(--mute)">Independent researcher</small></div><div><span>Published</span>December 2026</div><div><span>Model</span>Speech SSL</div><div><span>Cite</span><a href="#cite">BibTeX</a></div></div>
 </div></header>
 
 <section class="band"><div class="wide">
@@ -318,7 +318,8 @@ footer{padding-block:30px 60px;font:14px/1.6 Inter,sans-serif;color:var(--mute)}
   title  = {A Clock Inside Every Word: Probing Within-Word
             Timing in Self-Supervised Speech Representations},
   author = {Sadok, Samir},
-  year   = {2026}
+  year   = {2026},
+  url    = {https://github.com/samsad35/clock-ssl}
 }</pre><button class="btn" id="copyBib" style="position:absolute;top:8px;right:8px;min-height:34px;padding:5px 10px">Copy BibTeX</button></div>
 </div></section>
 <footer class="band"><div class="col">Recordings: LibriSpeech test-clean (CC BY 4.0) and FLEURS test sets (CC BY 4.0); synthetic sentences by Kyutai Pocket TTS. Probe phases are computed from HuBERT-Base layer 9 with the probe trained on 251 LibriSpeech speakers; the numbers in the text come from the paper's evaluation.</footer>

@@ -31,6 +31,7 @@ Recordings from LibriSpeech test-clean (CC BY 4.0) and the FLEURS test sets (CC 
   title  = {A Clock Inside Every Word: Probing Within-Word
             Timing in Self-Supervised Speech Representations},
   author = {Sadok, Samir},
-  year   = {2026}
+  year   = {2026},
+  url    = {https://github.com/samsad35/clock-ssl}
 }
 ```
