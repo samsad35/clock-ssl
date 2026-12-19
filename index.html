@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>A clock inside every word</title>
+<meta name="claude:search" content="An interactive research explainer about within-word timing in self-supervised speech models. Play recordings and watch a clock hand turn once per word, compare speech representations and network layers, and test the clock on pseudo-words and other languages. Looks like a journal article with live figures.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE a calm, exact research explainer for the speech and interpretability community
+   IDEA a journal article you can play: every figure runs on real HuBERT frames of real recordings
+   PICTURE the hero is a clock dial whose hand turns once per word while the sentence plays
+   COLOUR white ground, ink #14110f, pink-violet for the clock, grey for the ideal, green for fine-tuning
+   TYPE Spectral (display + reading) with Inter for labels and controls
+   LAYOUT one 760px reading column, figures break out to 1100px; dial beside the timeline on laptop, stacked on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf2);--mute:light-dark(#5d5a66,#a3a1b3);--rule:light-dark(#e3e2ea,#262838);--line:light-dark(#9a98a8,#4a4c60);--panel:light-dark(#f6f6fa,#151726);--blue:light-dark(#9c2f9a,#e08ee0);--red:light-dark(#d9480f,#ff8a4c);--ok:light-dark(#1b8a4a,#4cc38a);--real:light-dark(#3b3943,#c9c7d6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:19.5px/1.7 Spectral,Georgia,serif;overflow-x:clip}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.col{max-width:720px;margin:0 auto}
+.wide{max-width:1100px;margin:26px auto}
+header{padding-block:clamp(28px,5vw,60px) 4px}
+h1{font:600 clamp(36px,6vw,56px)/1.05 Spectral,serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+.dek{font-size:21px;line-height:1.45;color:var(--mute);margin:0 0 10px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 28px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0;margin:24px 0 8px}
+.meta div{font:15px/1.4 Inter,sans-serif}.meta span{display:block;font:600 12px/1.6 Inter,sans-serif;color:var(--mute)}.meta a{color:var(--blue)}
+h2{font:600 30px/1.15 Spectral,serif;letter-spacing:-.01em;margin:84px 0 14px;text-wrap:balance}
+h3{font:600 17px/1.35 Inter,sans-serif;margin:34px 0 8px}
+p{margin:0 0 20px;text-wrap:pretty}
+.col li{margin-bottom:10px}
+a{color:var(--blue)}
+.ui,.cap,button,.read,label{font-family:Inter,system-ui,sans-serif}
+.cap{font-size:15px;line-height:1.55;max-width:860px;color:var(--mute);margin-top:10px}.cap b{color:var(--ink);font-weight:600}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.seg button{font:500 14px Inter,sans-serif;padding:8px 14px;border:0;border-radius:9px;background:transparent;color:var(--mute);cursor:pointer;min-height:40px;transition:background .15s,color .15s}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px color-mix(in srgb,var(--ink) 18%,transparent)}
+.seg button:not([aria-pressed=true]):hover{color:var(--ink)}
+.pl .ptop{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.pbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--rule)}
+.pp{display:inline-flex;align-items:center;gap:10px;font:600 15px Inter,sans-serif;padding:6px 18px 6px 6px;min-height:46px;border:0;border-radius:999px;background:var(--blue);color:light-dark(#fff,#1c0d1c);cursor:pointer}
+.pp i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--bg) 22%,transparent);font-style:normal;font-size:13px}
+.pp:hover{filter:brightness(1.08)}
+.tm{font:500 14px Inter,sans-serif;font-variant-numeric:tabular-nums;color:var(--mute);min-width:7.5em}
+.pbar .read{margin-left:auto}
+.btn{font:500 14px Inter,sans-serif;padding:9px 16px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:42px}
+.btn:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn.play{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#1c0d1c);min-width:108px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:12px}
+.glab{font:600 13px Inter,sans-serif;color:var(--mute);margin-right:4px}
+.pl{background:var(--panel);border-radius:16px;padding:18px 18px 14px}
+.plg{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:18px;margin-top:14px;align-items:stretch}
+.dw{display:flex;flex-direction:column;align-items:center;gap:6px}
+.dial{width:100%;aspect-ratio:1;display:block;max-width:300px}
+.cw{font:600 22px/1.2 Spectral,serif;min-height:28px;text-align:center}
+.cu{font:13px Inter,sans-serif;color:var(--mute);text-align:center;min-height:18px}
+.tlw{position:relative;min-height:350px}
+.tl{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:none}
+.read{font-size:14px;color:var(--mute)}.lg .hint{margin-left:auto;font-style:italic}.read b{color:var(--ink);font-weight:600}
+.lg{display:flex;gap:8px 18px;flex-wrap:wrap;font:13px Inter,sans-serif;color:var(--mute);margin-top:12px}
+.lg i{display:inline-block;width:16px;height:3px;margin-right:6px;vertical-align:4px;background:var(--blue)}
+.lg i.d{background:none;border-top:2px dashed var(--mute);height:0}
+.lg i.g{background:var(--line)}.lg i.k{background:var(--real)}.lg i.o{background:var(--ok)}
+.lg i.z{width:16px;height:12px;background:color-mix(in srgb,var(--ink) 10%,transparent);clip-path:polygon(0 100%,100% 0,100% 100%);vertical-align:-1px}
+.lg i.t{width:0;height:0;background:none;border:6px solid transparent;border-top:9px solid var(--blue);border-bottom:0;vertical-align:1px}
+.fig{position:relative;height:330px;border-radius:8px;background:var(--panel)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.bars{display:grid;gap:10px;margin-top:16px;font:14px Inter,sans-serif}
+.bars .r{display:grid;grid-template-columns:minmax(120px,210px) minmax(0,1fr);gap:14px;align-items:center}.bars .r.k>span:first-child{font-weight:600}
+.bars .tr{position:relative;height:16px;margin-right:52px;border-radius:8px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.bars .z{position:absolute;top:-4px;bottom:-4px;border-left:1.5px solid var(--line)}
+.bars .b{position:absolute;top:0;height:16px;border-radius:8px;transition:left .35s,width .35s}
+.bars .v{position:absolute;top:50%;transform:translateY(-50%);padding-left:8px;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;transition:left .35s}
+.bars .h{font:600 13px Inter,sans-serif;color:var(--mute);margin-top:10px}
+.recap{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0;margin:30px 0 0;font-size:19.5px}
+.lead{font-size:22px;line-height:1.45;font-style:italic;color:var(--mute)}
+.ctrl label.ui{font-size:15px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;background:var(--panel);border-radius:10px;padding:18px 14px 14px;margin:6px 0 12px;text-align:center}
+.strip svg{width:100%;max-width:92px;display:block;margin:0 auto 8px}
+.strip b{display:block;font:600 14px/1.35 Inter,sans-serif}.strip span{font:13px/1.35 Inter,sans-serif;color:var(--mute)}
+.sy{height:1em;vertical-align:-.12em;margin:0 1px}
+.howto{font:15px/1.55 Inter,sans-serif;margin:16px 0 0;padding-left:22px;max-width:860px}.howto li{margin-bottom:6px}
+.recap span{display:block;font:600 13px Inter,sans-serif;color:var(--blue);margin-bottom:4px}
+details.th{border-left:3px solid var(--rule);padding:2px 0 2px 16px;margin:20px 0}
+details.th[open]{border-left-color:var(--blue);padding-bottom:8px}
+details.th summary{font:500 15px Inter,sans-serif;color:var(--blue);padding:8px 0;cursor:pointer;min-height:40px}
+details.th p,details.th li{font-size:17.5px;line-height:1.62}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;font:14px Inter,sans-serif;margin:6px 0 14px;min-width:100%}
+th,td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mute);font-size:13px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.takeaways{background:var(--panel);border-radius:8px;padding:20px 24px;margin:30px 0}
+.takeaways ol{margin:0;padding-left:22px}.takeaways li{margin-bottom:10px}
+input[type=range]{width:min(340px,70vw);accent-color:var(--blue);height:30px}
+.val{font:600 15px Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#refs{padding-left:26px;font-size:15px;line-height:1.5}#refs li{margin-bottom:8px}
+pre{background:var(--panel);border-radius:8px;padding:16px 18px;margin:12px 0;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+footer{padding-block:30px 60px;font:14px/1.6 Inter,sans-serif;color:var(--mute)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)!important}.plg{grid-template-columns:1fr}.dial{max-width:240px}.two{grid-template-columns:1fr}}
+@media(max-width:600px){.pbar .read{margin-left:0;flex-basis:100%}.tm{min-width:0}h2{font-size:27px;margin-top:64px}.strip{gap:6px}.strip span{font-size:12px}.bars .r{grid-template-columns:minmax(96px,130px) minmax(0,1fr) 46px;gap:8px;font-size:13px}.pl{padding:12px}.tlw{min-height:250px}}
+@media(prefers-reduced-motion:reduce){.bars .b,.bars .v,.seg button{transition:none}}
+.clk{position:relative;display:inline-block;cursor:pointer;outline:none}
+.clk .ct{display:inline-block;transition:opacity .45s,filter .45s,transform .45s}
+.clk svg{position:absolute;left:50%;top:50%;width:1.05em;height:1.05em;overflow:visible;opacity:0;transform:translate(-50%,-42%) scale(.5);transition:opacity .4s,transform .45s;pointer-events:none}
+.clk .cr{fill:none;stroke:var(--blue);stroke-width:7;stroke-linecap:round;stroke-dasharray:264;stroke-dashoffset:264;transform:rotate(-90deg);transform-origin:50px 50px}
+.clk .hd{transform-origin:50px 50px}
+.clk.on .ct{opacity:0;transform:scale(.4);filter:blur(4px)}
+.clk.on svg{opacity:1;transform:translate(-50%,-42%) scale(1)}
+.clk.on .cr{animation:clkDraw 1.6s .3s linear forwards}
+.clk.on .hd{animation:clkTurn 1.6s .3s linear forwards}
+@keyframes clkDraw{to{stroke-dashoffset:0}}
+@keyframes clkTurn{to{transform:rotate(360deg)}}
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;height:52px;padding:0 max(5vw,16px,env(safe-area-inset-right,0px)) 0 max(5vw,16px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule);font:500 14px/1 Inter,system-ui,sans-serif;color:var(--ink)}.topbar .who{font-weight:600;white-space:nowrap}.topbar .ttl{flex:1;text-align:center;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none}.topbar .ttl:hover{color:var(--ink)}.topbar button{font:500 13px Inter,system-ui,sans-serif;padding:7px 12px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);cursor:pointer;white-space:nowrap}html{scroll-padding-top:64px!important}@media(max-width:560px){.topbar .ttl{display:none}.topbar{justify-content:space-between}}@media print{.topbar{display:none}}
+</style></head><body>
+<nav class="topbar" aria-label="Site"><span class="who">Samir Sadok</span><a class="ttl" href="#">A Clock Inside Every Word</a><button id="themeBtn" type="button" aria-pressed="false">☾ Dark</button></nav>
+
+<header class="band"><div class="col">
+<h1>A <span class="clk" id="clk" tabindex="0" role="img" aria-label="clock" title="Replay"><span class="ct" aria-hidden="true">clock</span><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="cr" cx="50" cy="50" r="42"/><g class="hd"><line x1="50" y1="50" x2="50" y2="20" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"/><path d="M50 6 L40 22 L60 22 Z" fill="var(--ink)"/></g><circle cx="50" cy="50" r="6" fill="var(--ink)"/></svg></span> inside every word</h1>
+<p class="dek">Speech models are trained without ever being told where words begin or end. Yet inside them, something turns like a clock hand: one turn per word. Press play and watch it.</p>
+<div class="meta"><div><span>Author</span>Samir Sadok<br><small style="color:var(--mute)">Independent researcher</small></div><div><span>Published</span>December 2026</div><div><span>Model</span>HuBERT-Base, layer 9</div><div><span>Cite</span><a href="#cite">BibTeX</a></div></div>
+</div></header>
+
+<section class="band"><div class="wide">
+<div class="pl" id="hero"></div>
+<ol class="howto">
+<li><b>Watch the dial.</b> The violet hand <svg class="sy" viewBox="0 0 22 12" style="width:1.83em" aria-hidden="true"><path d="M2 6H20" stroke="var(--blue)" stroke-width="2.6" stroke-linecap="round"/></svg> leaves the top when a word starts and should be back at the top when it ends. The dashed hand <svg class="sy" viewBox="0 0 22 12" style="width:1.83em" aria-hidden="true"><path d="M1 6H21" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/></svg> shows a perfect clock.</li>
+<li><b>Then watch the curve.</b> It is the same hand, unrolled over time. Each grey tooth <svg class="sy" viewBox="0 0 16 12" style="width:1.33em" aria-hidden="true"><path d="M1 11L15 1V11Z" fill="color-mix(in srgb,var(--ink) 12%,transparent)" stroke="var(--mute)" stroke-width="1"/></svg> is one word for a perfect clock; the violet line <svg class="sy" viewBox="0 0 22 12" style="width:1.83em" aria-hidden="true"><path d="M2 6H20" stroke="var(--blue)" stroke-width="2.6" stroke-linecap="round"/></svg> is what we read in the model.</li>
+<li><b>Look at the triangles above the curve.</b> Each one is a word end found from the hand alone. <svg class="sy" viewBox="0 0 14 12" style="width:1.17em" aria-hidden="true"><path d="M2 1.5H12L7 10.5Z" fill="var(--blue)" stroke="var(--blue)" stroke-width="1.5"/></svg> filled: correct, within 20 ms of a true word end. <svg class="sy" viewBox="0 0 14 12" style="width:1.17em" aria-hidden="true"><path d="M2 1.5H12L7 10.5Z" fill="none" stroke="var(--blue)" stroke-width="1.5"/></svg> hollow: a false alarm, with no true word end that close.</li>
+</ol>
+<p class="cap"><b>Real recordings, speakers never heard during training.</b> Playback is at half speed by default. Click on the plot to move in time; “Zoom 2.5 s” follows the sound more closely. The top strip is the spectrogram, and the dots on the dial are the frames of the current word so far.</p>
+</div>
+<div class="col">
+<p>When someone speaks, there are no spaces between the words. The sound flows on, and it is the listener who cuts it up. You do it without effort: in the middle of “yesterday”, you already know the word is not over.</p>
+<p>Does a machine know this too? Models such as HuBERT<cite data-k="hsu2021hubert"></cite>, wav2vec 2.0<cite data-k="baevski2020wav2vec"></cite> and WavLM<cite data-k="chen2022wavlm"></cite> learn by listening to hours of speech with parts hidden, and guessing what is missing. Nobody gives them a transcript. We know that they pick up <em>what</em> is said: the sounds, the words. This post asks about <em>when</em>:</p>
+<p class="lead">If we take one tiny slice of what the model computes, can it tell us whether we are at the start, the middle or the end of a word?</p>
+<p>The answer is yes, and surprisingly well. We will get there one step at a time: first the idea of the clock, then how to read it, where it comes from, and finally what makes it tick.</p>
+</div></section>
+
+<section class="band"><div class="col">
+<h2>Four ideas before we start</h2>
+<p>Everything below rests on four simple ideas. If you work on speech models, you can skip to Section 1.</p>
+<h3>A frame: one slice of sound</h3>
+<p>The model cuts the sound into slices of 20 ms, fifty per second. For each slice it produces a long list of numbers, its description of that moment. We call this a <b>frame</b>. A word of 300 ms is therefore 15 frames.</p>
+<h3>A phase: where the hand points</h3>
+<p>Imagine a clock whose hand makes exactly one turn per word. The angle of the hand is called the <b>phase</b>. Here is a short word of five frames:</p>
+<div class="strip" role="img" aria-label="Five clock dials for the five frames of one word: the hand goes from the top at the start of the word, through a quarter, a half and three quarters of a turn, to a full turn at the end."><div><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="2"/><line x1="50" y1="50" x2="50.0" y2="20.0" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="50" r="5" fill="var(--ink)"/></svg><b>Start</b><span>0</span></div><div><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M50 10A40 40 0 0 1 90.0 50.0" fill="none" stroke="var(--blue)" stroke-width="5"/><line x1="50" y1="50" x2="80.0" y2="50.0" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="50" r="5" fill="var(--ink)"/></svg><b>Quarter</b><span>¼ turn</span></div><div><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M50 10A40 40 0 0 1 50.0 90.0" fill="none" stroke="var(--blue)" stroke-width="5"/><line x1="50" y1="50" x2="50.0" y2="80.0" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="50" r="5" fill="var(--ink)"/></svg><b>Middle</b><span>½ turn</span></div><div><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M50 10A40 40 0 1 1 10.0 50.0" fill="none" stroke="var(--blue)" stroke-width="5"/><line x1="50" y1="50" x2="20.0" y2="50.0" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="50" r="5" fill="var(--ink)"/></svg><b>Three quarters</b><span>¾ turn</span></div><div><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="2"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--blue)" stroke-width="5"/><line x1="50" y1="50" x2="50.0" y2="20.0" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="50" r="5" fill="var(--ink)"/></svg><b>End</b><span>full turn</span></div></div>
+<p>A longer word also gets one turn, only a slower one. So the hand does not count milliseconds: it says <em>how much of the word has gone by</em>.</p>
+<h3>A probe: a small reader</h3>
+<p>The numbers in a frame mean nothing to us directly. So we train a very small network, a <b>probe</b>, to turn one frame into one hand position. The speech model itself is never modified. If such a small reader succeeds on voices it has never heard, the information was already in the frame.</p>
+<h3>Two scores: is the clock any good?</h3>
+<ul>
+<li><b>Linearity R²</b> asks whether the hand is in the right place <em>inside</em> the word. 1 is a perfect clock. 0 is no better than giving the same average answer every time, so no clock at all, and a negative score is worse still.</li>
+<li><b>Boundary F1</b> asks whether the hand comes back to the top at the right moment, <em>between</em> words. 100% means that every word end is found, within 20 ms, with no false alarm.</li>
+</ul>
+<p>R² is the main score of this post. Now we can start.</p>
+</div></section>
+
+<section class="band"><div class="col">
+<h2>1. From a circle of averages to one utterance</h2>
+<p class="lead">Where does the idea of a clock come from?</p>
+<p>It starts with a striking result by Naowarat et al.<cite data-k="naowarat2026deep"></cite>. They took many words of the same duration and averaged their HuBERT frames: all the first frames together, all the second frames together, and so on. Then they looked for the flat plane in which these averages are best seen, with a method called CPCA.</p>
+<p>In that plane, the averages draw an almost perfect circle. The start, the middle and the end of a word each have their own place on it.</p>
+<p>You can check it below on our 8 test speakers. Start with the averages. Then press “Single words” and see what is left of the circle when there is nothing to average.</p>
+</div>
+<div class="wide">
+<div class="ctrl" style="margin-top:0"><span class="seg ui" id="trV" role="group" aria-label="View"><button aria-pressed="true" data-v="avg">Averages, CPCA</button><button aria-pressed="false" data-v="cpca">Single words, CPCA</button><button aria-pressed="false" data-v="probe">Single words, our probe</button></span><button class="btn" id="trN" hidden>Other words</button></div>
+<div class="two" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);margin-top:12px;align-items:center">
+<div class="fig" id="traj" style="height:420px"><svg></svg></div>
+<div><div id="trL" class="ui" style="display:grid;gap:6px;font-size:14px"></div><p class="ui" id="trR" style="font-size:15px;margin-top:14px"></p></div>
+</div>
+<p class="cap"><b>How to read it.</b> One curve per word duration, from 120 ms (light) to 500 ms (dark). The dot is the start of the word, the arrow its end. Hover a curve to read it. In the third view, our probe places each frame of the word on the circle.</p>
+<details class="th"><summary>Details of this figure</summary><p>HuBERT layer 9, 8 unseen test speakers. Averages: all test words of exactly that duration (240 to 759 words each), averaged frame by frame and projected with the CPCA plane fitted on the training speakers. Single words: one random test word per duration, in the same plane, or placed on the circle by our probe. The dashed circle has the average radius of the averaged curves.</p></details>
+</div>
+<div class="col">
+<p>With single words, the circle becomes a scribble. This matters, because in real life there is no average: there is one sentence, said once, by one person, at their own speed.</p>
+<p>The clock has not vanished. In this plane the hand still moves in the right direction 84% of the time. But it moves irregularly: R² is only <b>0.45</b>, and about half of the word ends are found (F1 51%).</p>
+<p>So there are two possibilities. Either a single frame really does not know where it is in the word, or it knows and this plane is a poor way to read it.</p>
+<p class="recap"><span>In one sentence</span>The circle of averages is real; the question is whether each single frame carries it.</p>
+</div></section>
+
+<section class="band"><div class="col">
+<h2>2. How to read a clock</h2>
+<p class="lead">If the fixed plane reads the clock poorly, can we learn a better reader?</p>
+<p>This is the job of the probe. We show it frames from 24 speakers, and for each frame we give the right answer: the position of the hand, computed from the known start and end of the word<cite data-k="mcauliffe2017mfa,panayotov2015librispeech"></cite>. Then we test it on 8 other speakers, whose voices it has never heard.</p>
+<p>It works. From a single frame, the probe now places the hand with <b>R² = 0.82</b>, against 0.45 for the fixed plane. The hand comes back to the top at the right time for most words (<b>F1 = 76%</b>). So the frame did know; it needed a better reader.</p>
+<h3>Why a circle and not a number?</h3>
+<p>We could have asked the probe for something simpler: a number that goes from 0 at the start of the word to 1 at the end. Why bother with a circle?</p>
+<p>Because of what happens <em>between</em> two words. The last frame of a word and the first frame of the next are neighbours: 20 ms apart, and often very similar. Yet the number must jump from 1 back to 0, the largest jump possible. On a clock there is no jump: the end of one turn <em>is</em> the start of the next.</p>
+<p>Below, one frame travels through two words. Watch what each drawing does at the boundary.</p>
+</div>
+<div class="wide">
+<div class="pl" style="padding:14px 16px 10px">
+<div class="ctrl" style="margin:0 0 6px"><button class="btn play" id="uP">❚❚ Pause</button><label for="uS" class="ui" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">or drag time yourself <input type="range" id="uS" min="0" max="1.99" step="0.005" value="0.6"></label></div>
+<div class="fig" id="whyc" style="height:300px;background:transparent"><svg></svg></div>
+<p class="ui" id="uV" style="margin:4px 0 0;font-size:15px;min-height:46px"></p>
+</div>
+<div class="bars" id="tgt"></div>
+<p class="cap"><b>Same network, same data, two targets</b> (HuBERT layer 9, mean of 3 seeds). Away from word edges, the number is as accurate as the circle. At the edges its error is four times larger, and boundary F1 falls by 24 points. The boundary detector is tuned on the validation speakers here, which gives 78.0% F1 for the circle instead of the 76.1% quoted elsewhere with fixed settings.</p>
+</div>
+<div class="col">
+<details class="th"><summary>Go deeper: the exact target, the probe and the R²</summary><p><b>Target.</b> Inside a word that spans frames s to e, the position is u = (t − s)/(e − 1 − s), from 0 at the first frame to 1 at the last. The ideal phase is 2πu: the grey teeth of the first figure.</p><p><b>Probe.</b> A two-layer network maps each 768-dimensional frame to a point of the plane, which is then pushed onto the unit circle. Its angle is the phase. Word alignments come from the Montreal Forced Aligner, on LibriSpeech.</p><p><b>R².</b> It measures how well the phase predicts u. It is computed word by word on the true word span: the phase is unwrapped inside the word and measured from its first frame, so the jump from a full turn back to 0 between two words never enters it.</p></details>
+<details class="th"><summary>Go deeper: the loss and the boundary detector</summary><p><b>Loss.</b> With z the unit vector of the probe and z* = (cos 2πu, sin 2πu), the loss is ‖z − z*‖², which equals 2 − 2 cos(φ − φ*): it depends only on the angle error and has no jump at 0 ≡ 2π. Without the projection onto the circle, boundary F1 drops from 76.1% to 74.7%.</p><p><b>Detector.</b> Every word starts at the same point of the circle, so the hand comes back near that point at each new word. We compute the angle between each output and the first one, smooth it over 2 frames, and place a boundary at each trough that is deep enough (prominence ≥ 0.35 rad) and close to the start point (≤ 1.05 rad). These are the settings of Naowarat et al., used unchanged for every representation.</p><p><b>A fair warning.</b> A classifier trained directly on boundaries segments better (83.7% F1), but says nothing about position inside the word. The circle is a measuring instrument, not a segmenter.</p></details>
+<p class="recap"><span>In one sentence</span>Every word starts the clock again, so position must be read on a circle; a number line fails exactly at word edges.</p>
+</div></section>
+
+<section class="band"><div class="col">
+<h2>3. The clock is in the learned features</h2>
+<p class="lead">Is the clock in the model, or simply in the sound?</p>
+<p>Perhaps we are fooling ourselves. The probe is trained, after all. Maybe it could find a clock in any description of the sound, even without HuBERT.</p>
+<p>The test is easy: keep the same kind of probe, and change what it reads. First the raw sound, as a spectrogram (log-Mel). Then three models that learned by listening. Last, one of these models after extra training to write down what it hears (“+ CTC”<cite data-k="graves2006ctc"></cite>).</p>
+</div>
+<div class="wide">
+<div class="seg ui" id="repM" role="group" aria-label="Metric"><button aria-pressed="true" data-m="0">Linearity R²</button><button aria-pressed="false" data-m="1">Boundary F1 (%)</button><button aria-pressed="false" data-m="2">Word recall (%)</button></div>
+<div class="bars" id="rep"></div>
+<div class="lg"><span><i class="g"></i>HuBERT layer 9, no trained probe</span><span><i class="k"></i>log-Mel</span><span><i></i>self-supervised, layer 9 + probe</span><span><i class="o"></i>after CTC fine-tuning</span></div>
+<p class="cap"><b>How to read it.</b> Longer is better. The first three bars are controls on HuBERT without a trained probe. Compare models on R², which is stable from one training run to the next. F1 moves by several points between runs, so small F1 gaps between models mean little.</p>
+<details class="th"><summary>Details of this figure</summary><p>8 unseen test speakers, 590 utterances, 11,144 words. Probes are trained on 24 speakers (3.2 h), except “251 speakers” (10 h). One training run per bar. Word recall: both ends of a word found within 20 ms.</p></details>
+</div>
+<div class="col">
+<p>The contrast is sharp. In the spectrogram there is no clock (R² = −0.28). In all three models there is one, at about 0.8, although they were trained in different ways. And the model that learned to write has the best clock of all (0.90), plausibly because writing letters in order forces each frame to know where it is in the word.</p>
+<p>One doubt remains. A spectrogram frame only covers 25 ms of sound, while a HuBERT frame has access to the whole sentence. Perhaps seeing more context is enough, and learning has nothing to do with it.</p>
+<p class="recap"><span>In one sentence</span>The raw sound has no clock; models that learned from speech do.</p>
+</div></section>
+
+<section class="band"><div class="col">
+<h2>4. It is built between layers 6 and 9</h2>
+<p class="lead">Does the clock come from learning, or just from seeing the whole sentence?</p>
+<p>To find out, we need a HuBERT that sees the whole sentence but has learned nothing. We take the same network and fill it with random numbers.</p>
+<p>We also look inside. HuBERT is a stack of 12 layers, each one working on the output of the layer below. We train a new probe at every level, to see where the clock appears.</p>
+</div>
+<div class="wide">
+<div class="seg ui" id="layM" role="group" aria-label="Metric"><button aria-pressed="true" data-m="r2">Linearity R²</button><button aria-pressed="false" data-m="f1">Boundary F1 (%)</button></div>
+<div class="fig" id="lay" style="margin-top:10px"><svg></svg></div>
+<div class="ctrl"><span class="read" id="layR">Hover or tap a layer to read it.</span></div>
+<div class="lg"><span><i></i>pre-trained, probe</span><span><i class="d" style="border-top-color:var(--blue)"></i>pre-trained, linear probe</span><span><i class="g"></i>random weights, probe</span></div>
+<p class="cap"><b>How to read it.</b> Left is close to the sound, right is the top of the network. Solid violet: trained HuBERT. Grey: the same network with random weights.</p>
+<details class="th"><summary>Details of this figure</summary><p>HuBERT-Base; layer 0 is the output of the convolutional network, before the 12 layers. Probe: mean and spread over 3 seeds, retrained for this sweep, so layer 9 reads 77.8% F1 here against 76.1% for the single run used elsewhere. With a fixed detector, F1 varies from run to run (layer 10: 61% to 79% across seeds; the single linear run dips to 31% at layer 6); R² is stable. The random network stays at the level of log-Mel everywhere.</p></details>
+</div>
+<div class="col">
+<p>Read the violet curve from left to right:</p>
+<ul>
+<li><b>Up to layer 4</b>, there is only a faint trace of a clock (R² ≈ 0.26).</li>
+<li><b>Between layers 6 and 9</b>, it climbs steeply.</li>
+<li><b>At layers 9–10</b>, it peaks (0.83), then decreases slightly. This is also where HuBERT knows most about words<cite data-k="pasad2024words"></cite>.</li>
+</ul>
+<p>Now look at the grey curve. It stays flat, at the level of the spectrogram. This network sees the whole sentence too, and it has no clock. <b>Seeing the context is not enough: it is training that builds the clock.</b></p>
+<p>The dashed line adds one more thing. It shows an even simpler probe, a linear one, which can only add up the numbers of a frame. In the upper layers it does almost as well (0.77 at layer 10), so most of the clock is written there in plain sight.</p>
+<details class="th"><summary>Go deeper: is timing the same thing as phone identity?</summary><p>One way to check is to remove one and see whether the other survives. We erase the two timing directions from HuBERT layer 9 with LEACE<cite data-k="belrose2023leace"></cite>, a closed-form projection after which no linear probe can predict timing better than a constant. The erased plane holds 3.2% of the variance.</p><div class="tw"><table><tr><th>Target</th><th>Probe</th><th>Original</th><th>Erased</th></tr><tr><td>Timing</td><td>Ridge (R²)</td><td>0.62</td><td>0.00</td></tr><tr><td>Timing</td><td>Circular probe (cosine)</td><td>0.82</td><td>0.79</td></tr><tr><td>Phone, 39 classes</td><td>Linear (accuracy %)</td><td>83.7</td><td>83.5</td></tr></table></div><p>The directions that linearly carry timing are almost useless for phones. A non-linear probe still recovers most of the timing, so the clock is not confined to those two directions.</p></details>
+<details class="th"><summary>Go deeper: a second clock counts syllables</summary><p>A real clock has two hands. We add a second, faster one (a point on a torus) that should make one turn per syllable, and count its turns in each word.</p><p>It is close to ideal for words of one and two syllables (1.12 and 1.89 turns) and falls short for longer ones (2.23 and 2.68 for three and four syllables). So the probe has a good idea of <em>how many</em> syllables a word has. Where they fall cannot be tested, since the target places them at equal parts.</p></details>
+<p class="recap"><span>In one sentence</span>The clock is learned: absent from a random network, built by pre-training in the upper-middle layers, sharpened by speech recognition.</p>
+</div></section>
+
+<section class="band"><div class="col">
+<h2>5. Why does it work?</h2>
+<p class="lead">How can a frame know how much of the word is still to come?</p>
+<p>This is the hardest question, so we take it in three steps. Each step tests one thing the model could be relying on.</p>
+<h3>Step 1. Is it just recognising sounds?</h3>
+<p>Some sounds often start English words, and others often end them: think of the “‑ing” in “walking”. A probe that only recognises sounds could guess part of the answer, with no clock at all.</p>
+<p>So we give the probe the sounds themselves instead of HuBERT: the exact sequence of sounds spoken, taken from the transcript, up to 400 ms before and after. It reaches R² 0.51. This is better than nothing, but far from HuBERT's 0.83. Recognising sounds is part of the story, not all of it.</p>
+<details class="th"><summary>Go deeper: the experiment with perfect sound labels</summary><p>Speech scientists call these sounds <b>phones</b>. We replace HuBERT's features with the true phone labels from the forced alignment, one label per 20 ms frame, and train the same probe on the same speakers (mean of 3 seeds). These labels are perfect, which makes the test generous to this explanation.</p><div class="tw"><table><tr><th>What the probe sees</th><th>R²</th><th>Boundary F1</th></tr><tr><td>The current phone only</td><td>−0.02</td><td>27.6%</td></tr><tr><td>The current phone and 4 phones on each side</td><td>0.39</td><td>35.9%</td></tr><tr><td>The same, plus position within the phone and its duration<sup>*</sup></td><td>0.39</td><td>63.3%</td></tr><tr><td>All phones within ±400 ms</td><td>0.51</td><td>58.7%</td></tr><tr><td><b>HuBERT layer 9</b> (mean of 3 seeds)</td><td><b>0.83</b></td><td><b>76.8%</b></td></tr></table></div><p>Even with perfect phones and wide context, the clock stops at R² 0.51, far below HuBERT. Knowing <em>which</em> sounds are spoken explains part of the clock, not all of it. <sup>*</sup>The F1 jump on this line is expected: gold phone boundaries already include every word boundary, so knowing where a phone starts gives away part of the answer. One caveat: this probe is small (128 hidden units) and trains on 3.2 h, which is little data to learn a vocabulary from phone sequences.</p></details>
+<h3>Step 2. Does it need to know the word?</h3>
+<p>Two explanations are left, and they are easy to confuse:</p>
+<ul>
+<li><b>The model knows the words.</b> It recognises “yesterday” and knows how much of it remains.</li>
+<li><b>The model knows how English sounds.</b> Some sequences occur inside words, others mostly across a boundary. This can be enough to cut up even a word never heard before.</li>
+</ul>
+<p>To separate them, we invent words. A synthetic voice reads the same sentence three times: as written; with its main words replaced by invented ones that look English (“Jabberwocky”, after Lewis Carroll's poem); and with every word invented. If the model needs to know the word, the clock should stop on the invented ones.</p>
+<h3>Step 3. Does it work in another language?</h3>
+<p>We then play it real sentences in German and French, with English sentences from the same collection for comparison<cite data-k="conneau2023fleurs"></cite>. Now both the words and the sound patterns are foreign.</p>
+<p>In all these tests, HuBERT and the probe stay exactly as they were, trained on English only. Listen, and watch the hand: on invented words it still mostly turns once per word. In German and French it keeps turning, but loses the beat.</p>
+</div>
+<div class="wide">
+<div class="pl" id="gen"></div>
+<p class="cap"><b>Same instrument as at the top.</b> The voice for the English and invented sentences is synthetic (Kyutai Pocket TTS). The FLEURS sentences are typical ones, not the best ones: for each language, the 4–8 s sentence whose score is closest to the median. Word positions come from a multilingual aligner (MMS<cite data-k="pratap2024mms"></cite>), less precise than the one used above. When the hand makes one or more extra turns within a word, the curve starts again from the bottom.</p>
+<div class="bars" id="genB"></div>
+<p class="cap"><b>Linearity R² over all sentences.</b> 200 synthetic sentences per version (2,520 words), and about 400 FLEURS sentences per language. The probe is never retrained.</p>
+</div>
+<div class="col">
+<h3>What the invented words tell us</h3>
+<p><b>Sound patterns count.</b> With every word invented, the clock keeps running, less well (R² 0.43). The model has never heard these words, so it must be leaning on how English sounds.</p>
+<p><b>Known words count even more.</b> With real words, the same voice gives 0.82. The mixed sentences show it best: inside the same sentence, the small real words we kept stay at 0.83 and the invented ones fall to 0.61. The damage sits exactly where the word is unknown.</p>
+<p>Long words suffer most. Above 500 ms, real words keep 0.67 while invented words drop to −0.02. This makes sense: at the start of a long word you have never heard, nothing tells you how long it will be.</p>
+<h3>What German and French tell us</h3>
+<p>Here the score falls to about zero. It would be tempting to say that the clock has stopped, but look at the hand: it still turns. What is wrong is its speed.</p>
+<p>In English, the hand makes close to one turn per word, whether the word is short or long. In German it turns at a fixed speed: about 0.66 of a turn for a short word, 1.4 turns for a long one. <b>The hand moves forward, but it does not know when the word will end.</b></p>
+<p>English also scores lower in this collection (0.52) than in the rest of the post, mostly because it is read more slowly, with more very long words.</p>
+<details class="th"><summary>Go deeper: comparing words of the same duration</summary><p><b>German and French.</b> At equal word duration, a local clock remains: at 160–300 ms, R² is 0.41 for German and 0.27 for French, against 0.77 for FLEURS English. The global R² is near zero because the number of turns changes with duration.</p><p><b>English FLEURS.</b> Over all its words it falls to R² 0.52, against 0.79 on LibriSpeech with the same MMS aligner. Per duration bin it stays at 0.73–0.77, and most of the drop comes from words longer than 520 ms (15% of FLEURS words, R² 0.26), which are more common in its slower reading.</p></details>
+<details class="th"><summary>Go deeper: limits of the last two tests</summary><ul><li>The probes are never retrained: the tests ask whether the <em>English</em> clock transfers, not whether HuBERT has a clock in German that another probe could read.</li><li>The synthesiser may pronounce invented words less steadily than real ones; part of the drop may come from the synthesis.</li><li>The aligner was checked against the forced aligner on English only (69% of word ends within 20 ms); French written words also differ from spoken ones (elision, liaison).</li><li>The causal test remains to pre-train a model on a pseudo-English corpus, with English sound patterns and no English words.</li></ul></details>
+<p class="recap"><span>In one sentence</span>The clock leans on the sound patterns of English, and even more on its words; recognising sounds is not enough.</p>
+</div></section>
+
+<section class="band"><div class="col">
+<h2>6. Where it goes wrong</h2>
+<p class="lead">When does the clock miss a word?</p>
+<p>First, the good news: when the clock is wrong, it is usually not by much. 42% of word ends are found on the exact frame, and 81% within one frame, that is 20 ms. It is neither early nor late on average.</p>
+<p>The real misses are elsewhere, because allowing a wider margin of 100 ms adds only 12 points. They concentrate on long words. The ends of words shorter than 280 ms are found 90–91% of the time; for longer words, only 69%.</p>
+<p>Why long words? They contain steady stretches, such as a held vowel or an “m”. For a moment every frame sounds like the one before, and the hand has little to tell it how far it has moved.</p>
+<div class="takeaways">
+<h3 style="margin-top:0">In four lines</h3>
+<ol>
+<li><b>The clock exists.</b> One frame of HuBERT tells how far into the word we are: R² 0.82 on voices never heard, and word ends at 76% F1.</li>
+<li><b>It must be read on a circle.</b> Each word starts the clock again, and a number line breaks exactly there.</li>
+<li><b>It is learned.</b> The raw sound and a random network have none. Training builds it in layers 6 to 9, and learning to write sharpens it (0.90).</li>
+<li><b>It speaks English.</b> It leans on English sounds and, above all, on English words. Invented words keep part of it, German and French lose the beat, and perfect sound labels alone reach only R² 0.51.</li>
+</ol>
+</div>
+</div></section>
+
+<section class="band"><div class="col">
+<h2 id="references">References</h2><ol id="refs"></ol>
+<h2 id="cite">Cite this work</h2>
+<p style="font-size:16px">Samir Sadok. <em>A Clock Inside Every Word: Probing Within-Word Timing in Self-Supervised Speech Representations.</em> 2026.</p>
+<div style="position:relative"><pre id="bib">@misc{sadok2026clock,
+  title  = {A Clock Inside Every Word: Probing Within-Word
+            Timing in Self-Supervised Speech Representations},
+  author = {Sadok, Samir},
+  year   = {2026}
+}</pre><button class="btn" id="copyBib" style="position:absolute;top:8px;right:8px;min-height:34px;padding:5px 10px">Copy BibTeX</button></div>
+</div></section>
+<footer class="band"><div class="col">Recordings: LibriSpeech test-clean (CC BY 4.0) and FLEURS test sets (CC BY 4.0); synthetic sentences by Kyutai Pocket TTS. Probe phases are computed from HuBERT-Base layer 9 with the probe trained on 251 LibriSpeech speakers; the numbers in the text come from the paper's evaluation.</footer>
+
+<script>(()=>{const r=document.documentElement,sys=()=>matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',cur=()=>r.getAttribute('data-theme')||sys(),b=document.getElementById('themeBtn');const lab=()=>{const d=cur()==='dark';b.textContent=d?'☀ Light':'☾ Dark';b.setAttribute('aria-pressed',String(d));b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode')};const set=t=>{r.setAttribute('data-theme',t);try{localStorage.setItem('theme',t)}catch(e){}lab();window.dispatchEvent(new Event('themechange'))};let t='light';try{const s=localStorage.getItem('theme');if(s==='dark'||s==='light')t=s;else if(s==='auto')t=sys()}catch(e){}b.onclick=()=>set(cur()==='dark'?'light':'dark');set(t)})();</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let KC={};
+function K(v,a=1){if(!KC[v]){const d=document.createElement('span');d.style.color=`var(${v})`;document.body.appendChild(d);KC[v]=getComputedStyle(d).color.match(/[\d.]+/g).slice(0,3).map(Number);d.remove()}const[r,g,b]=KC[v];return `rgba(${r},${g},${b},${a})`}
+const TAU=2*Math.PI,B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+// ---------------- references
+const REFS={
+naowarat2026deep:['Naowarat, Tang, Goldwater','2026','Deep Speech Representations Track Word Timing along a Low-Dimensional Circular Trajectory','arXiv:2610.16273','https://arxiv.org/abs/2610.16273'],
+hsu2021hubert:['Hsu, Bolte, Tsai, Lakhotia, Salakhutdinov, Mohamed','2021','HuBERT: Self-Supervised Speech Representation Learning by Masked Prediction of Hidden Units','IEEE/ACM TASLP','https://arxiv.org/abs/2106.07447'],
+baevski2020wav2vec:['Baevski, Zhou, Mohamed, Auli','2020','wav2vec 2.0: A Framework for Self-Supervised Learning of Speech Representations','NeurIPS','https://arxiv.org/abs/2006.11477'],
+chen2022wavlm:['Chen et al.','2022','WavLM: Large-Scale Self-Supervised Pre-Training for Full Stack Speech Processing','IEEE JSTSP','https://arxiv.org/abs/2110.13900'],
+mcauliffe2017mfa:['McAuliffe, Socolof, Mihuc, Wagner, Sonderegger','2017','Montreal Forced Aligner: Trainable Text-Speech Alignment Using Kaldi','Interspeech',''],
+panayotov2015librispeech:['Panayotov, Chen, Povey, Khudanpur','2015','Librispeech: An ASR Corpus Based on Public Domain Audio Books','ICASSP',''],
+pasad2024words:['Pasad, Chien, Settle, Livescu','2024','What Do Self-Supervised Speech Models Know About Words?','TACL','https://arxiv.org/abs/2307.00162'],
+graves2006ctc:['Graves, Fernández, Gomez, Schmidhuber','2006','Connectionist Temporal Classification: Labelling Unsegmented Sequence Data with Recurrent Neural Networks','ICML',''],
+belrose2023leace:['Belrose, Schneider-Joseph, Ravfogel, Cotterell, Raff, Biderman','2023','LEACE: Perfect Linear Concept Erasure in Closed Form','NeurIPS','https://arxiv.org/abs/2306.03819'],
+conneau2023fleurs:['Conneau et al.','2023','FLEURS: Few-Shot Learning Evaluation of Universal Representations of Speech','IEEE SLT','https://arxiv.org/abs/2205.12446'],
+pratap2024mms:['Pratap et al.','2024','Scaling Speech Technology to 1,000+ Languages','JMLR','https://arxiv.org/abs/2305.13516']};
+{const order=[];document.querySelectorAll('cite[data-k]').forEach(c=>{const ks=c.dataset.k.split(',');ks.forEach(k=>{if(REFS[k]&&!order.includes(k))order.push(k)});c.innerHTML='['+ks.filter(k=>REFS[k]).map(k=>`<a href="#ref-${order.indexOf(k)+1}" title="${esc(REFS[k][0]+' ('+REFS[k][1]+'). '+REFS[k][2])}">${order.indexOf(k)+1}</a>`).join(', ')+']';c.style.fontStyle='normal';c.style.fontSize='13px'});
+$('#refs').innerHTML=order.map((k,i)=>{const r=REFS[k],t=esc(r[2]);return `<li id="ref-${i+1}">${esc(r[0])} (${r[1]}). ${r[4]?`<a href="${r[4]}">${t}</a>`:t}. <em>${esc(r[3])}</em>.</li>`}).join('')}
+$('#copyBib').onclick=function(){const b=this,t=$('#bib').textContent,ok=()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy BibTeX',1500)};const sel=()=>{const r=document.createRange();r.selectNodeContents($('#bib'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected: press Ctrl+C'};try{navigator.clipboard.writeText(t).then(ok,sel)}catch(e){sel()}};
+
+// ---------------- canvas helper
+function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;const w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));if(cv.width!==w*d||cv.height!==h*d){cv.width=w*d;cv.height=h*d}const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return[c,w,h]}
+
+// ---------------- the clock player
+let current=null; // the player whose audio is playing
+const players=[];
+function Player(root,groups,start){
+  const keys=groups.flatMap(g=>g[1]);
+  root.innerHTML=`<div class="ptop">${groups.map((g,gi)=>`<span>${g[0]?`<span class="glab">${esc(g[0])}</span>`:''}<span class="seg ui" role="group" aria-label="${esc(g[0]||'Recording')}">${g[1].map(k=>`<button aria-pressed="false" data-k="${k}">…</button>`).join('')}</span></span>`).join('')}</div>
+  <div class="plg"><div class="dw"><canvas class="dial" role="img" aria-label="Clock dial: probe phase of the current frame"></canvas><div class="cw"></div><div class="cu"></div></div><div class="tlw"><canvas class="tl" role="img" aria-label="Spectrogram, words and phase over time"></canvas></div></div>
+  <div class="pbar"><button class="pp play" type="button"><i aria-hidden="true">▶</i><span>Play</span></button><span class="tm" aria-live="off"></span><span class="seg ui" role="group" aria-label="Speed"><button aria-pressed="false" data-r="1">1×</button><button aria-pressed="true" data-r="0.5">0.5×</button></span><span class="seg ui" role="group" aria-label="View"><button aria-pressed="false" data-z="1">Zoom 2.5 s</button><button aria-pressed="true" data-z="0">Whole sentence</button></span><button class="btn clr" hidden>✕ Clear selection</button><span class="read"></span></div>
+  <div class="lg"><span><i class="z"></i>ideal phase (one tooth per word)</span><span><i></i>phase read from HuBERT</span><span><svg class="sy" viewBox="0 0 14 12" style="width:1.17em" aria-hidden="true"><path d="M2 1.5H12L7 10.5Z" fill="var(--blue)" stroke="var(--blue)" stroke-width="1.5"/></svg> word end found, correct</span><span><svg class="sy" viewBox="0 0 14 12" style="width:1.17em" aria-hidden="true"><path d="M2 1.5H12L7 10.5Z" fill="none" stroke="var(--blue)" stroke-width="1.5"/></svg> false alarm</span><span class="hint">Drag across the plot to select a part, double-click a word to select it; Play then plays only that part.</span></div>`;
+  const dial=root.querySelector('.dial'),tl=root.querySelector('.tl'),cw=root.querySelector('.cw'),cu=root.querySelector('.cu'),rd=root.querySelector('.read'),pb=root.querySelector('.play'),clr=root.querySelector('.clr'),tm=root.querySelector('.tm');
+  const pbSet=t=>{pb.querySelector('span').textContent=t;pb.querySelector('i').textContent=t==='Pause'?'❚❚':'▶'};
+  const audio=new Audio();audio.preload='auto';let it=null,f=0,raf=0,rate=0.5,stopAt=null,mel=null,melTheme='',hover=-1,zoom=false,drag=false,v0=null,sel=null,d0=-1,selecting=false;const ZW=125;
+  const S={it:null};
+  function wordAt(fr){return it.words.findIndex(w=>fr>=w[1]&&fr<w[2])}
+  function melCanvas(){const th=document.documentElement.dataset.theme||'auto';if(mel&&melTheme===th+it.key)return mel;const T=it.T,B=40,c=document.createElement('canvas');c.width=T;c.height=B;const x=c.getContext('2d'),im=x.createImageData(T,B),col=K('--ink').match(/[\d.]+/g).map(Number);for(let t=0;t<T;t++)for(let b=0;b<B;b++){const v=B64.indexOf(it.mel[t*B+b])/63,i=((B-1-b)*T+t)*4;im.data[i]=col[0];im.data[i+1]=col[1];im.data[i+2]=col[2];im.data[i+3]=Math.round(255*Math.pow(v,1.6)*0.9)}x.putImageData(im,0,0);mel=c;melTheme=th+it.key;return c}
+  function view(){const T=it.T,n=zoom?Math.min(T,ZW):T;if(drag&&v0!=null)return[v0,n];return[Math.max(0,Math.min(T-n,Math.round(f-n/2))),n]}
+  function drawTL(){const[c,W,H]=fit(tl);c.clearRect(0,0,W,H);if(!it)return;const T=it.T,[a0,n]=view(),x=fr=>(fr-a0)/n*W,narrow=W<520;S.view=[a0,n];
+    const mH=Math.round(H*.17),wY=mH+6,wH=30,[lo,up]=it.ext,pT=wY+wH+24,pH=(H-pT-20)/(1+lo+up),pY=pT+up*pH;
+    c.save();c.beginPath();c.roundRect?c.roundRect(0,0,W,mH,8):c.rect(0,0,W,mH);c.clip();c.fillStyle=K('--ink',.03);c.fillRect(0,0,W,mH);c.imageSmoothingEnabled=true;c.globalAlpha=.85;c.drawImage(melCanvas(),a0,0,n,40,0,0,W,mH);c.restore();
+    const wi=wordAt(f);c.font='13px Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';
+    it.words.forEach((w,i)=>{const a=x(w[1])+1,b=x(w[2])-1,cur=i===wi;c.fillStyle=cur?K('--blue'):K('--ink',i%2?.05:.09);c.beginPath();c.roundRect?c.roundRect(a,wY,Math.max(1,b-a),wH,6):c.rect(a,wY,Math.max(1,b-a),wH);c.fill();c.font=cur?'600 12px Inter,sans-serif':'13px Inter,sans-serif';const tw=c.measureText(w[0]).width;if(tw<b-a-2){c.fillStyle=cur?K('--panel'):K('--ink',.8);c.fillText(w[0],(a+b)/2,wY+wH/2+.5)}});c.font='13px Inter,sans-serif';
+    // phase axes
+    c.strokeStyle=K('--rule');c.lineWidth=1;c.setLineDash([2,4]);[0,1].forEach(v=>{const y=pY+pH-v*pH;c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()});c.setLineDash([]);
+    c.fillStyle=K('--mute');c.textAlign='left';c.textBaseline='bottom';c.font='12px Inter,sans-serif';
+    // ideal saw-tooth
+    it.words.forEach((w,i)=>{const m=w[2]-w[1];if(m<2)return;const a=x(w[1]+.5),b=x(w[2]-.5);c.fillStyle=i===wi?K('--blue',.16):K('--ink',.06);c.beginPath();c.moveTo(a,pY+pH);c.lineTo(b,pY);c.lineTo(b,pY+pH);c.closePath();c.fill();c.lineWidth=1.3;c.strokeStyle=K('--mute',.7);c.beginPath();c.moveTo(a,pY+pH);c.lineTo(b,pY);c.stroke();c.strokeStyle=K('--mute',.25);c.beginPath();c.moveTo(b,pY);c.lineTo(b,pY+pH);c.stroke()});
+    // probe phase, broken at wrap-arounds; muted outside words
+    const inw=new Uint8Array(T);it.words.forEach(w=>{for(let t=w[1];t<w[2];t++)inw[t]=1});
+    // outside words (pauses): thin grey line, broken at wrap-arounds
+    c.lineWidth=1.5;c.strokeStyle=K('--line',.8);for(let t=1;t<T;t++){if(inw[t]||inw[t-1])continue;const p0=it.phase[t-1],p1=it.phase[t];if(Math.abs(p1-p0)>Math.PI)continue;c.beginPath();c.moveTo(x(t-1+.5),pY+pH-p0/TAU*pH);c.lineTo(x(t+.5),pY+pH-p1/TAU*pH);c.stroke()}
+    // inside words: the phase unwrapped from the word start, assuming the clock runs forward (steps from -1/4 to +3/4 turn), one continuous line per word (clipped to the plot)
+    const yU=v=>pY+pH-v/TAU*pH,md=(v,k)=>v-k*TAU;c.lineJoin='round';c.lineCap='round';
+    // a word that makes more than one turn restarts from the bottom at each extra turn; a small excess (under a quarter turn) is drawn above the top line instead
+    const curve=()=>it.words.forEach((w,i)=>{const kOf=v=>Math.max(0,Math.min(it.kmax[i],Math.floor(v/TAU)));c.beginPath();for(let t=w[1];t<w[2];t++){const X=x(t+.5),v=it.unw[t],k=kOf(v);if(t===w[1]){c.moveTo(X,yU(md(v,k)));continue}const pv=it.unw[t-1],pk=kOf(pv),pX=x(t-.5);for(let j=pk+1;j<=k;j++){const r=(j*TAU-pv)/(v-pv),cX=pX+r*(X-pX);c.lineTo(cX,yU(TAU));c.moveTo(cX,yU(0))}c.lineTo(X,yU(md(v,k)))}c.stroke();
+      if(zoom)for(let t=w[1];t<w[2];t++){const v=it.unw[t];c.beginPath();c.arc(x(t+.5),yU(md(v,kOf(v))),2.6,0,TAU);c.fill()}});
+    c.strokeStyle=c.fillStyle=K('--blue');c.lineWidth=zoom?3.2:2.6;curve();
+    c.lineCap='butt';
+    // detected boundaries
+    const ends=it.words.map(w=>w[2]);it.bounds.forEach(b=>{const ok=ends.some(e=>Math.abs(e-b)<=1),X=x(b);c.beginPath();c.moveTo(X-5,pT-16);c.lineTo(X+5,pT-16);c.lineTo(X,pT-7);c.closePath();c.lineWidth=1.4;c.strokeStyle=K('--blue');c.fillStyle=ok?K('--blue'):K('--panel');c.fill();c.stroke()});
+    c.fillStyle=K('--mute');c.font='12px Inter,sans-serif';c.textAlign='left';c.textBaseline='top';c.fillText('0',3,pY+pH+3);c.fillText('1 turn',3,pY+3);
+    // playhead
+    const X=x(f+.5);c.strokeStyle=K('--ink',.85);c.lineWidth=1.5;c.beginPath();c.moveTo(X,0);c.lineTo(X,H-16);c.stroke();c.fillStyle=K('--ink');c.beginPath();c.arc(X,H-16,4,0,TAU);c.fill();
+    if(hover>=0&&hover!==f){const Xh=x(hover+.5);c.strokeStyle=K('--ink',.3);c.lineWidth=1;c.beginPath();c.moveTo(Xh,0);c.lineTo(Xh,H-16);c.stroke()}
+    if(sel){const a=x(sel[0]),b=x(sel[1]);c.fillStyle=K('--blue',.12);c.fillRect(a,0,b-a,H-16);c.strokeStyle=K('--blue',.8);c.lineWidth=2;[a,b].forEach(X=>{c.beginPath();c.moveTo(X,0);c.lineTo(X,H-16);c.stroke()});
+      c.fillStyle=K('--blue');[[a,1],[b,-1]].forEach(([X,s])=>{c.beginPath();c.moveTo(X,0);c.lineTo(X+7*s,0);c.lineTo(X,8);c.fill()})}
+    S.geo={pY,pH}}
+  function drawDial(){const[c,W,H]=fit(dial);c.clearRect(0,0,W,H);if(!it)return;const cx=W/2,cy=H/2+4,R=Math.min(W,H)/2-30,P=(ph,r)=>[cx+r*Math.sin(ph),cy-r*Math.cos(ph)];
+    c.fillStyle=K('--bg');c.beginPath();c.arc(cx,cy,R+20,0,TAU);c.fill();
+    c.lineWidth=10;c.strokeStyle=K('--ink',.07);c.beginPath();c.arc(cx,cy,R,0,TAU);c.stroke();
+    for(let k=0;k<20;k++){const big=k%5===0,[a,b]=P(k*TAU/20,R+9),[a2,b2]=P(k*TAU/20,R+(big?17:13));c.strokeStyle=K('--mute',big?.8:.35);c.lineWidth=big?2:1.2;c.lineCap='round';c.beginPath();c.moveTo(a,b);c.lineTo(a2,b2);c.stroke()}c.lineCap='butt';
+    c.fillStyle=K('--mute');c.font='12px Inter,sans-serif';c.textAlign='center';c.textBaseline='bottom';c.fillText("start / end",cx,cy-R-21);
+    const wi=wordAt(f);
+    if(wi>=0){const w=it.words[wi],n=w[2]-w[1],u=n>1?(f-w[1])/(n-1):0;
+      // ideal hand
+      if(u>0){c.strokeStyle=K('--blue',.16);c.lineWidth=10;c.lineCap='round';c.beginPath();c.arc(cx,cy,R,-Math.PI/2,-Math.PI/2+u*TAU);c.stroke();c.lineCap='butt'}
+      const[ix,iy]=P(u*TAU,R-4);c.setLineDash([4,4]);c.strokeStyle=K('--mute');c.lineWidth=1.5;c.beginPath();c.moveTo(cx,cy);c.lineTo(ix,iy);c.stroke();c.setLineDash([]);
+      // trail of this word
+      for(let t=w[1];t<=f;t++){const a=(t-w[1]+1)/(f-w[1]+1),[x,y]=P(it.phase[t],R);c.fillStyle=K('--blue',.2+.8*a);c.beginPath();c.arc(x,y,4,0,TAU);c.fill()}
+      cw.textContent='“'+w[0]+'”';cu.textContent=`${Math.round(u*100)}% through the word · hand at ${Math.round(it.phase[f]/TAU*100)}% of a turn`}
+    else{cw.textContent='(pause)';cu.textContent='no word here: no target'}
+    const[hx,hy]=P(it.phase[f],R-2);c.strokeStyle=wi>=0?K('--blue'):K('--line');c.lineWidth=4;c.lineCap='round';c.beginPath();c.moveTo(cx,cy);c.lineTo(hx,hy);c.stroke();c.lineCap='butt';
+    c.fillStyle=wi>=0?K('--blue'):K('--line');c.beginPath();c.arc(hx,hy,7,0,TAU);c.fill();c.strokeStyle=K('--bg');c.lineWidth=2.5;c.stroke();c.fillStyle=K('--ink');c.beginPath();c.arc(cx,cy,5.5,0,TAU);c.fill()}
+  function draw(){drawTL();drawDial()}
+  function setF(v){f=Math.max(0,Math.min(it.T-1,v|0));tm.textContent=`${(f/50).toFixed(2)} / ${(it.T/50).toFixed(2)} s`;draw()}
+  function tick(){if(audio.paused){raf=0;return}let nf=Math.min(it.T-1,Math.floor(audio.currentTime*50));if(stopAt!=null&&nf>=stopAt){const e=stopAt;raf=0;stop();setF(e-1);return}if(nf!==f)setF(nf);raf=requestAnimationFrame(tick)}
+  function stop(){audio.pause();stopAt=null;pbSet(sel?'Play selection':'Play');if(current===S)current=null}
+  S.stop=stop;
+  function load(k){sel=null;clr.hidden=true;stop();it=DATA[k];S.it=it;
+    if(!it.unw){const u=new Float32Array(it.T).fill(NaN);it.words.forEach(w=>{let v=it.phase[w[1]];if(v>1.5*Math.PI)v-=TAU;u[w[1]]=v;for(let t=w[1]+1;t<w[2];t++){let d=it.phase[t]-it.phase[t-1];if(d>=1.5*Math.PI)d-=TAU;if(d<-Math.PI/2)d+=TAU;v+=d;u[t]=v}});it.unw=u;let lo=0,up=0;it.kmax=it.words.map(w=>{let a=0,b=0;for(let t=w[1];t<w[2];t++){a=Math.min(a,u[t]);b=Math.max(b,u[t])}b/=TAU;lo=Math.max(lo,-a/TAU);let k=Math.floor(b);if(k>0&&b-k<=.25){k--;up=Math.max(up,b-k-1)}return k});it.ext=[lo+.03,up+.03]}mel=null;root.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));audio.src=it.audio;
+    const w=it.words[Math.min(4,it.words.length-1)];f=Math.round(w[1]+.45*(w[2]-w[1]-1));
+    info();setF(f)}
+  function go(from,until){if(current&&current!==S)current.stop();current=S;audio.pause();stopAt=until;setF(from);try{audio.currentTime=from/50}catch(e){}audio.playbackRate=rate;audio.play().then(()=>{pbSet('Pause');cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)},()=>{pbSet('Play')})}
+  function info(){if(!it)return;if(sel){const nw=it.words.filter(w=>w[2]>sel[0]&&w[1]<sel[1]).length;rd.innerHTML=`<b>Selection:</b> ${((sel[1]-sel[0])/50).toFixed(2)} s · ${nw} word${nw===1?'':'s'}`}else rd.innerHTML=`<b>This sentence:</b> R² ${it.r2.toFixed(2)} · boundary F1 ${Math.round(it.f1)}% · ${it.words.length} words, ${(it.T/50).toFixed(1)} s`;clr.hidden=!sel;pbSet(audio.paused?(sel?'Play selection':'Play'):'Pause')}
+  function setSel(v){sel=v;info();draw()}
+  clr.onclick=()=>{stop();setSel(null)};
+  pb.onclick=()=>{if(!it)return;if(!audio.paused){stop();return}if(sel){go(f>=sel[0]&&f<sel[1]-1?f:sel[0],sel[1]);return}go(f>=it.T-2?0:f,null)};
+  audio.onended=()=>{stop();setF(it.T-1)};
+  root.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rate=+b.dataset.r;audio.playbackRate=rate;root.querySelectorAll('[data-r]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  root.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>load(b.dataset.k));
+  const frAt=e=>{const r=tl.getBoundingClientRect(),[a,n]=S.view||[0,it.T];return a+Math.floor((e.clientX-r.left)/r.width*n)};
+  root.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{zoom=b.dataset.z==='1';root.querySelectorAll('[data-z]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(it)draw()});
+  tl.addEventListener('pointerdown',e=>{if(!it)return;if(!audio.paused)stop();v0=(S.view||[0])[0];drag=true;selecting=false;d0=Math.max(0,Math.min(it.T-1,frAt(e)));try{tl.setPointerCapture(e.pointerId)}catch(x){}});
+  tl.addEventListener('pointermove',e=>{if(!it)return;const fr=Math.max(0,Math.min(it.T-1,frAt(e)));if(drag){if(selecting||Math.abs(fr-d0)>=3){selecting=true;sel=[Math.min(d0,fr),Math.max(d0,fr)+1];f=sel[0];info();draw()}}else{hover=fr;drawTL()}});
+  tl.addEventListener('pointerup',()=>{if(!drag)return;drag=false;v0=null;if(selecting){selecting=false;go(sel[0],sel[1])}else{sel=null;info();setF(d0);try{audio.currentTime=f/50}catch(x){}}});
+  tl.addEventListener('dblclick',e=>{if(!it)return;const w=it.words[wordAt(frAt(e))];if(!w)return;sel=[w[1],w[2]];info();go(w[1],w[2])});
+  tl.addEventListener('pointerleave',()=>{hover=-1;drawTL()});
+  const ro=new ResizeObserver(()=>{if(it)draw()});ro.observe(tl);ro.observe(dial);
+  window.addEventListener('themechange',()=>{KC={};mel=null;if(it)draw()});
+  S.ready=()=>{root.querySelectorAll('[data-k]').forEach(b=>b.textContent=DATA[b.dataset.k].label);load(start)};
+  players.push(S);return S}
+
+let DATA={};
+const hero=Player($('#hero'),[['',['ls0','ls1','ls2']]],'ls0');
+const gen=Player($('#gen'),[['Synthetic voice',['tts_real','tts_jabber','tts_pseudo']],['FLEURS',['fl_en_us','fl_de_de','fl_fr_fr']]],'tts_real');
+fetch('data.json').then(r=>r.json()).then(d=>{d.items.forEach(x=>DATA[x.key]=x);DATA.ls0.label='Speaker 4446 (paper example)';players.forEach(p=>p.ready());TRJ=d.traj;if(TRJ)drawTraj()}).catch(()=>{document.querySelectorAll('.pl .read').forEach(e=>e.textContent='The recordings could not be loaded.')});
+
+// ---------------- bars
+function bars(el,rows,dom,fmt){const[lo,hi]=dom,pc=v=>(v-lo)/(hi-lo)*100,z=pc(0);
+  el.innerHTML=rows.map(r=>r.h?`<div class="h">${esc(r.h)}</div>`:`<div class="r${r.k?' k':''}"><span>${esc(r.l)}</span><span class="tr">${lo<0?`<i class="z" style="left:${z}%"></i>`:''}<i class="b" style="left:${Math.min(z,pc(r.v))}%;width:${Math.abs(pc(r.v)-z)}%;background:var(${r.c})"></i><span class="v" style="left:${Math.max(z,pc(r.v))}%">${fmt(r.v).replace('-','−')}</span></span></div>`).join('')}
+
+// why a circle: target comparison
+{const rows=[['Boundary F1 (%)',[54.2,78.0],[0,100],v=>v.toFixed(1)],['Linearity R²',[.34,.83],[0,1],v=>v.toFixed(2)],['Angle error at word edges (rad, lower is better)',[1.28,.31],[0,1.5],v=>v.toFixed(2)]];
+ $('#tgt').innerHTML=rows.map(([h,v,dom,fm],i)=>`<div class="h">${h}</div><div id="tg${i}" style="display:grid;gap:8px"></div>`).join('');
+ rows.forEach(([h,v,dom,fm],i)=>bars($('#tg'+i),[{l:'Number line',v:v[0],c:'--line'},{l:'Circle',v:v[1],c:'--blue',k:1}],dom,fm))}
+
+// representations
+const REP=[['PCA, 2 dims','--line',-.17,18.9,1.7],['Untrained probe (random init.)','--line',-.30,20.3,5.2],['CPCA (circle of averages)','--line',.45,51.2,30.4],['Log-Mel','--real',-.28,32.9,13.7],['wav2vec 2.0','--blue',.79,69.1,55.5],['WavLM','--blue',.80,71.5,58.2],['HuBERT','--blue',.82,76.1,64.1],['HuBERT, 251 speakers','--blue',.83,78.3,69.0],['wav2vec 2.0 + CTC','--ok',.90,80.9,67.5]];
+function rep(m){const dom=m===0?[-.4,1]:[0,100];bars($('#rep'),REP.map(r=>({l:r[0],c:r[1],v:r[2+m],k:r[0]==='HuBERT'})),dom,v=>m===0?v.toFixed(2):v.toFixed(1));document.querySelectorAll('#repM button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.m===m))}
+document.querySelectorAll('#repM button').forEach(b=>b.onclick=()=>rep(+b.dataset.m));rep(0);
+
+// generalization bars
+bars($('#genB'),[{h:'Synthetic voice, same sentences'},{l:'Real words',v:.82,c:'--blue'},{l:'Jabberwocky',v:.68,c:'--blue'},{l:'Pseudo-words only',v:.43,c:'--blue'},{h:'FLEURS read speech'},{l:'English',v:.52,c:'--blue'},{l:'German',v:-.04,c:'--line'},{l:'French',v:.01,c:'--line'}],[-.1,1],v=>v.toFixed(2));
+
+// why a circle: a frame travels through two words, shown on a number line and on a circle
+{const s=$('#whyc svg'),inp=$('#uS'),val=$('#uV'),pb=$('#uP'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;let run=!still,raf=0,last=0;
+ const DT=.045,TR=9,upos=t=>t<1?t:t-1;
+ function draw(){const W=s.clientWidth,H=s.clientHeight,t=+inp.value,wi=t<1?0:1,u=upos(t),narrow=W<560;
+  const col=k=>k?'var(--red)':'var(--blue)';
+  // top: the two words in time
+  const tx0=16,tx1=W-16,tY=30,tX=v=>tx0+v/2*(tx1-tx0);
+  let o='';
+  [0,1].forEach(k=>o+=`<rect x="${tX(k)+1}" y="${tY}" width="${tX(1)-tX(0)-2}" height="26" rx="4" fill="${col(k)}" opacity="${k===wi?.18:.07}"/><text x="${(tX(k)+tX(k+1))/2}" y="${tY-10}" text-anchor="middle" style="fill:${col(k)};font-weight:600">word ${k+1}${k?'':'  →  time'}</text>`);
+  for(let j=TR;j>=1;j--){const tj=t-j*DT;if(tj<0)continue;o+=`<circle cx="${tX(tj)}" cy="${tY+13}" r="3" fill="${col(tj<1?0:1)}" opacity="${.15+.5*(1-j/TR)}"/>`}
+  o+=`<line x1="${tX(t)}" y1="${tY-4}" x2="${tX(t)}" y2="${tY+30}" stroke="var(--ink)" stroke-width="2"/>`;
+  // bottom left: number line; bottom right: circle
+  const by=tY+46,half=W*(narrow?.55:.58),lx0=narrow?20:40,lx1=half-(narrow?24:50),ly=by+(H-by)/2+4,X=v=>lx0+v*(lx1-lx0);
+  const R=Math.min((H-by)/2-34,(W-half)/2-24),cx=half+(W-half)/2,cy=by+(H-by)/2+18,P=a=>[cx+R*Math.sin(a),cy-R*Math.cos(a)];
+  o+=`<text x="${lx0}" y="${by+12}" style="fill:var(--ink);font-weight:600">Position as a number</text><text x="${cx}" y="${by+12}" text-anchor="middle" style="fill:var(--ink);font-weight:600">Position on a circle</text>`;
+  o+=`<line x1="${lx0}" y1="${ly}" x2="${lx1}" y2="${ly}" stroke="var(--line)" stroke-width="3"/>`;
+  [0,1].forEach(k=>o+=`<line x1="${X(k)}" y1="${ly-8}" x2="${X(k)}" y2="${ly+8}" stroke="var(--line)" stroke-width="2"/><text x="${X(k)}" y="${ly+26}" text-anchor="middle">${k?'end (1)':'start (0)'}</text>`);
+  o+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--line)" stroke-width="3"/><line x1="${cx}" y1="${cy-R-7}" x2="${cx}" y2="${cy-R+7}" stroke="var(--line)" stroke-width="2"/><text x="${cx}" y="${cy-R-12}" text-anchor="middle">start = end</text>`;
+  // trail: the previous frames
+  for(let j=TR;j>=1;j--){const tj=t-j*DT;if(tj<0)continue;const k=tj<1?0:1,uj=upos(tj),[px,py]=P(uj*2*Math.PI),op=.15+.5*(1-j/TR);o+=`<circle cx="${X(uj)}" cy="${ly}" r="5" fill="${col(k)}" opacity="${op}"/><circle cx="${px}" cy="${py}" r="5" fill="${col(k)}" opacity="${op}"/>`}
+  const [px,py]=P(u*2*Math.PI);o+=`<circle cx="${X(u)}" cy="${ly}" r="9" fill="${col(wi)}"/><line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" stroke="${col(wi)}" stroke-width="3" stroke-linecap="round"/><circle cx="${px}" cy="${py}" r="9" fill="${col(wi)}"/>`;
+  // the jump, when the frame just crossed into word 2
+  const crossed=t>=1&&t-DT<1;const near=t>=1&&t<1+3*DT;
+  if(near)o+=`<path d="M${X(.97)},${ly-14} C${X(.9)},${ly-58} ${X(.1)},${ly-58} ${X(.03)},${ly-14}" fill="none" stroke="var(--red)" stroke-width="2" marker-end="url(#ah)"/>`;
+  s.innerHTML=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--red)"/></marker></defs>`+o;
+  const pu=upos(Math.max(0,t-DT)),stepN=Math.abs(u-pu),dA=Math.abs(u-pu),stepC=Math.min(dA,1-dA);
+  val.innerHTML=near?`<b style="color:var(--red)">Word boundary.</b> Between two neighbouring frames, the number jumps by a whole word (from 1 back to 0), while on the circle it moves by a tiny step. A probe trained to output a number must make this impossible jump; on the circle there is nothing to jump.`
+   :`<b style="color:${col(wi)}">Word ${wi+1}, ${Math.round(u*100)}% through.</b> Inside a word, both drawings move smoothly. Watch what happens when the frame passes from word 1 to word 2.`}
+ function loop(ts){if(!run){raf=0;return}if(last){let v=+inp.value+(ts-last)/1000*.33;if(v>1.99)v=0;inp.value=v.toFixed(3);draw()}last=ts;raf=requestAnimationFrame(loop)}
+ function setRun(r){run=r;pb.textContent=r?'❚❚ Pause':'▶ Play';last=0;if(r&&!raf)raf=requestAnimationFrame(loop)}
+ pb.onclick=()=>setRun(!run);inp.addEventListener('input',()=>{if(run)setRun(false);draw()});
+ const ro=new ResizeObserver(draw);ro.observe(s);setRun(run);if(!run)pb.textContent='▶ Play';}
+// section 1: 2-D trajectories
+let TRJ=null,drawTraj=()=>{};
+{const s=$('#traj svg'),L=$('#trL'),rdT=$('#trR'),nb=$('#trN');let v='avg',set=0,hl=-1;
+ const shade=i=>`color-mix(in srgb,var(--blue) ${30+i*14}%,var(--panel))`;
+ const TXT={avg:'<b>The circle of averages.</b> Averaged over hundreds of words, every duration draws a loop: start at the top, one turn, back near the start (longer words draw larger loops). This is the result of Naowarat et al.',
+  cpca:'<b>One word at a time, same plane.</b> Without averaging, the curves wander, shrink and cross: the turn is still there on average, but a single frame is hard to place. Over all test words the phase explains position with only R² = 0.45.',
+  probe:'<b>One word at a time, our probe.</b> Reading the same frames with a small trained probe puts every single word back on the circle, turning once from start to end: R² = 0.82. Each word is drawn on its own ring so that they do not overlap.'};
+ drawTraj=()=>{if(!TRJ)return;const W=s.clientWidth,H=s.clientHeight,cur=v==='avg'?TRJ.avg.map(a=>({w:null,d:a.d,p:a.p})):TRJ.sets[set].map(a=>({w:a.w,d:a.d,p:v==='cpca'?a.cpca:a.probe.map(([x,y])=>[y,x])}));
+  let ext=1.25;cur.forEach(c=>c.p.forEach(([x,y])=>ext=Math.max(ext,Math.abs(x)*1.08,Math.abs(y)*1.08)));ext=Math.min(ext,3.2);
+  const S=(Math.min(W,H)/2-18)/ext,cx=W/2,cy=H/2,X=x=>cx+x*S,Y=y=>cy-y*S;
+  let o=`<line x1="${cx}" y1="${cy-ext*S}" x2="${cx}" y2="${cy+ext*S}" stroke="var(--rule)"/><line x1="${cx-ext*S}" y1="${cy}" x2="${cx+ext*S}" y2="${cy}" stroke="var(--rule)"/>${v==='probe'?'':`<circle cx="${cx}" cy="${cy}" r="${S}" fill="none" stroke="var(--line)" stroke-dasharray="5 5"/>`}`;
+  if(v==='probe'){ext=1.1;}
+  const S2=(Math.min(W,H)/2-18)/(v==='probe'?1.1:ext);
+  cur.forEach((c,i)=>{if(v!=='probe')return;const col=shade(i),rr=(.6+.08*i)*S2,dim=hl>=0&&hl!==i,P=f=>[cx+rr*Math.sin(f),cy-rr*Math.cos(f)];
+   const ph=c.p.map(([x,y])=>Math.atan2(x,y));let d='',last=0;const [sx,sy]=P(ph[0]);d=`M${sx.toFixed(1)},${sy.toFixed(1)}`;
+   for(let t=1;t<ph.length;t++){let st=ph[t]-ph[t-1];while(st>=1.5*Math.PI)st-=2*Math.PI;while(st<-Math.PI/2)st+=2*Math.PI;const[qx,qy]=P(ph[t]);d+=`A${rr.toFixed(1)},${rr.toFixed(1)} 0 ${Math.abs(st)>Math.PI?1:0} ${st>=0?1:0} ${qx.toFixed(1)},${qy.toFixed(1)}`;last=st}
+   const f=ph[ph.length-1],[ex,ey]=P(f),sg=last>=0?1:-1,ang=Math.atan2(Math.sin(f)*sg,Math.cos(f)*sg),a=9;
+   o+=`<g data-i="${i}" style="cursor:pointer;opacity:${dim?.18:1}"><path d="${d}" fill="none" stroke="transparent" stroke-width="14"/><path d="${d}" fill="none" stroke="${col}" stroke-width="${hl===i?4.5:3}"/>${ph.map(f=>{const[x,y]=P(f);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.4" fill="${col}"/>`}).join('')}<circle cx="${sx}" cy="${sy}" r="5.5" fill="${col}" stroke="var(--panel)" stroke-width="2"/><path d="M${ex+a*Math.cos(ang)},${ey+a*Math.sin(ang)}L${ex+a*Math.cos(ang+2.5)},${ey+a*Math.sin(ang+2.5)}L${ex+a*Math.cos(ang-2.5)},${ey+a*Math.sin(ang-2.5)}Z" fill="${col}"/></g>`});
+  cur.forEach((c,i)=>{if(v==='probe')return;const col=shade(i),pts=c.p.map(([x,y])=>`${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' '),n=c.p.length,[x1,y1]=c.p[n-1],[x0,y0]=c.p[n-2],ex=X(x1),ey=Y(y1),ang=Math.atan2(ey-Y(y0),ex-X(x0)),a=9,dim=hl>=0&&hl!==i;
+   o+=`<g data-i="${i}" style="cursor:pointer;opacity:${dim?.18:1}"><polyline points="${pts}" fill="none" stroke="transparent" stroke-width="14"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${hl===i?4:2.6}" stroke-linejoin="round"/>${c.p.map(([x,y])=>`<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="2.2" fill="${col}"/>`).join('')}<circle cx="${X(c.p[0][0])}" cy="${Y(c.p[0][1])}" r="5.5" fill="${col}" stroke="var(--panel)" stroke-width="2"/><path d="M${ex+a*Math.cos(ang)},${ey+a*Math.sin(ang)}L${ex+a*Math.cos(ang+2.5)},${ey+a*Math.sin(ang+2.5)}L${ex+a*Math.cos(ang-2.5)},${ey+a*Math.sin(ang-2.5)}Z" fill="${col}"/></g>`});
+  s.innerHTML=o;
+  L.innerHTML=cur.map((c,i)=>`<div data-i="${i}" style="display:flex;gap:10px;align-items:center;cursor:pointer;opacity:${hl>=0&&hl!==i?.45:1}"><i style="width:22px;height:4px;border-radius:2px;background:${shade(i)}"></i><span>${c.d*20} ms${c.w?` · “${esc(c.w)}”`:` · ${TRJ.n[c.d]} words averaged`}</span></div>`).join('');
+  rdT.innerHTML=TXT[v];nb.hidden=v==='avg';
+  const pick=e=>{const g=e.target.closest('[data-i]');const k=g?+g.dataset.i:-1;if(k!==hl){hl=k;drawTraj()}};
+  s.onpointermove=pick;L.onpointermove=pick;s.onpointerleave=L.onpointerleave=()=>{if(hl>=0){hl=-1;drawTraj()}}};
+ document.querySelectorAll('#trV button').forEach(b=>b.onclick=()=>{v=b.dataset.v;hl=-1;document.querySelectorAll('#trV button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTraj()});
+ nb.onclick=()=>{set=(set+1)%3;hl=-1;drawTraj()};
+ const ro=new ResizeObserver(()=>drawTraj());ro.observe(s);}
+
+// layers
+{const D={mlp:[[.264,.011,48.9],[.245,.014,42.6],[.26,.004,47.8],[.265,.006,50.4],[.288,.007,56.2],[.387,.005,55.9],[.525,.007,57.0],[.667,.007,72.9],[.783,.008,77.0],[.826,.006,77.8],[.833,.004,71.4],[.795,.006,77.4],[.746,.005,77.9]],
+ lin:[[.232,0,42.7],[.224,0,34.9],[.234,0,30.1],[.253,0,42.1],[.26,0,52.1],[.322,0,57.9],[.467,0,30.7],[.603,0,61.8],[.686,0,73.6],[.719,0,67.3],[.765,0,72.2],[.642,0,74.3],[.596,0,70.7]],
+ rnd:[[-.07,.015,32.4],[-.095,.011,32.5],[-.084,.002,32.9],[-.101,.015,33.0],[-.112,.014,32.8],[-.123,.021,33.1],[-.122,.012,33.5],[-.14,.008,33.5],[-.144,.013,33.3],[-.133,.012,33.2],[-.136,.011,33.8],[-.132,.005,33.4],[-.131,.004,33.6]]};
+ const s=$('#lay svg'),rd=$('#layR');let m='r2',hv=-1;
+ function draw(){const W=s.clientWidth,H=s.clientHeight,narrow=W<520,L=narrow?40:52,R=narrow?14:110,T=20,B=40,dom=m==='r2'?[-.2,.9]:[25,85],ticks=m==='r2'?[-.2,0,.2,.4,.6,.8]:[30,40,50,60,70,80];
+  const x=l=>L+l/12*(W-L-R),y=v=>T+(1-(v-dom[0])/(dom[1]-dom[0]))*(H-T-B),idx=m==='r2'?0:2;
+  let o=ticks.map(t=>`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${L-8}" y="${y(t)+4}" text-anchor="end">${m==='r2'?t.toFixed(1):t}</text>`).join('');
+  for(let l=0;l<=12;l+=narrow?2:1)o+=`<text x="${x(l)}" y="${H-B+20}" text-anchor="middle">${l}</text>`;
+  o+=`<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">layer</text>`;
+  if(m==='r2'){const up=D.mlp.map((d,l)=>`${x(l)},${y(d[0]+d[1])}`).join(' '),dn=D.mlp.map((d,l)=>`${x(l)},${y(d[0]-d[1])}`).reverse().join(' ');o+=`<polygon points="${up} ${dn}" fill="var(--blue)" opacity=".15"/>`}
+  const line=(k,c,dash)=>`<polyline points="${D[k].map((d,l)=>`${x(l)},${y(d[idx])}`).join(' ')}" fill="none" stroke="var(${c})" stroke-width="3" stroke-linejoin="round" ${dash?'stroke-dasharray="6 4"':''}/>`+D[k].map((d,l)=>`<circle cx="${x(l)}" cy="${y(d[idx])}" r="${l===hv?6:3.2}" fill="var(${c})" stroke="var(--panel)" stroke-width="${l===hv?2.5:0}"/>`).join('');
+  o+=line('rnd','--line')+line('lin','--blue',1)+line('mlp','--blue');
+  if(!narrow){const e=12;o+=`<text x="${x(e)+10}" y="${y(D.mlp[e][idx])+4}" style="fill:var(--blue)">probe</text><text x="${x(e)+10}" y="${y(D.lin[e][idx])+(m==='r2'?14:-6)}" style="fill:var(--blue)">linear</text><text x="${x(e)+10}" y="${y(D.rnd[e][idx])+4}">random weights</text>`}
+  o=`<rect x="${x(6)}" y="${T}" width="${x(9)-x(6)}" height="${H-T-B}" fill="var(--blue)" opacity=".07" rx="6"/><text x="${(x(6)+x(9))/2}" y="${T+16}" text-anchor="middle" style="fill:var(--blue);font-weight:600">${narrow?'built here':'the clock is built here'}</text>`+o;
+  if(hv>=0)o=`<line x1="${x(hv)}" x2="${x(hv)}" y1="${T}" y2="${H-B}" stroke="var(--line)" stroke-dasharray="3 3"/>`+o;
+  s.innerHTML=o;
+  const l=hv<0?9:hv;rd.innerHTML=`<b>Layer ${l}${hv<0?' (the paper\'s layer)':''}:</b> ${m==='r2'?`R² ${D.mlp[l][0].toFixed(2)} with the probe, ${D.lin[l][0].toFixed(2)} linear, ${D.rnd[l][0].toFixed(2)} with random weights`:`F1 ${D.mlp[l][2].toFixed(1)}% with the probe, ${D.lin[l][2].toFixed(1)}% linear, ${D.rnd[l][2].toFixed(1)}% with random weights`}`;
+  s.onpointermove=e=>{const r=s.getBoundingClientRect(),v=Math.round((e.clientX-r.left-L)/(W-L-R)*12);const n=Math.max(0,Math.min(12,v));if(n!==hv){hv=n;draw()}};s.onpointerleave=()=>{hv=-1;draw()}}
+ document.querySelectorAll('#layM button').forEach(b=>b.onclick=()=>{m=b.dataset.m;document.querySelectorAll('#layM button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
+ const ro=new ResizeObserver(draw);ro.observe(s);}
+}
+</script>
+<script>
+{const k=document.getElementById('clk');let busy=false;
+ const play=()=>{if(busy)return;busy=true;k.classList.add('on');setTimeout(()=>{k.classList.remove('on');setTimeout(()=>busy=false,500)},3800)};
+ k.addEventListener('mouseenter',play);k.addEventListener('click',play);k.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();play()}});
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)setTimeout(play,900);}
+</script>
+</body></html>
